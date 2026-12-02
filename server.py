@@ -1546,6 +1546,22 @@ def parity_lhsaa_report(sport):
         return jsonify({"sport": sport, "error": str(e)}), 502
 
 
+# Dec 2, 2026: Gator Cup girls tier report for the tournament director.
+# Recipients come only from Render env vars (see gator_tiers_report.recipients).
+@app.route("/api/reports/gator-cup-tiers", methods=["POST"])
+def gator_cup_tiers_report():
+    if not (_pipeline_authorized() or _wp_trigger_authorized()):
+        return jsonify({"status": "unauthorized"}), 401
+    import gator_tiers_report
+    audience = request.args.get("audience", "test")
+    if audience not in gator_tiers_report.AUDIENCES:
+        return jsonify({"error": "unknown audience"}), 400
+    try:
+        return jsonify(gator_tiers_report.send(audience))
+    except Exception as e:
+        return jsonify({"status": "error", "error": str(e)}), 502
+
+
 @app.route("/embed/volleyball-rankings")
 def embed_volleyball_rankings():
     conn = get_db()

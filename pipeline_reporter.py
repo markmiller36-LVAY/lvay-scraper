@@ -288,7 +288,7 @@ def _record(row):
     return record
 
 
-def email_report(subject, body):
+def email_report(subject, body, to=None):
     """Send through Resend; skip safely until deployment credentials exist."""
     import requests
 
@@ -297,7 +297,10 @@ def email_report(subject, body):
     if not enabled or not api_key:
         print("[REPORT] Email skipped: REPORT_EMAIL_ENABLED/RESEND_API_KEY not configured")
         return False
-    recipients = [address.strip() for address in REPORT_TO.split(",") if address.strip()]
+    if to:
+        recipients = [address.strip() for address in to if address.strip()]
+    else:
+        recipients = [address.strip() for address in REPORT_TO.split(",") if address.strip()]
     response = requests.post(
         "https://api.resend.com/emails",
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
