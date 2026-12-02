@@ -116,6 +116,8 @@ def build_tiers(rows, field=GIRLS_FIELD):
 
 
 def _rec(t):
+    if t.get("locked") and t.get("power") is None:
+        return "-"
     return f"{t['wins']}-{t['losses']}" + (f"-{t['ties']}" if t["ties"] else "")
 
 
