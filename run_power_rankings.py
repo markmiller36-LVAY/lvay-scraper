@@ -84,13 +84,60 @@ def load_official_winter_rankings(sport, season):
     return data.get(str(sport).lower(), {})
 
 
-def exclude_unverified_soccer_oos(sport, is_oos, oos_data):
-    """LHSAA omits soccer OOS contests when no verified record is supplied."""
+# 2026-27 LHSAA Handbook 18.5.5 #3: "out-of-state opponents" was struck from
+# the list of contests that don't count (passed at the Jan 2026 convention).
+# #4-#6 now say how OOS games DO count (no play-up points; only games through
+# LHSAA's final playing date; first max-number games). Winter season label
+# "2027" = 2026-27.
+SOCCER_OOS_COUNT_FROM_SEASON = 2027
+
+
+def soccer_oos_counts(season):
+    try:
+        return int(str(season)[:4]) >= SOCCER_OOS_COUNT_FROM_SEASON
+    except (TypeError, ValueError):
+        return False
+
+
+def exclude_unverified_soccer_oos(sport, is_oos, oos_data, season=None):
+    """Through 2025-26 LHSAA omitted soccer OOS contests with no verified
+    record. From 2026-27 every soccer OOS contest counts (Handbook 18.5.5)."""
+    if season is not None and soccer_oos_counts(season):
+        return False
     return (
         str(sport).lower().endswith("_soccer")
         and is_oos
         and not oos_data
     )
+
+
+def load_soccer_oos_records(sport, season):
+    """Out-of-state soccer opponents' records (soccer_oos_records.json).
+
+    LHSAA uses the OOS team's regular-season record. Opponents not listed
+    count with 0 wins (opponent value 0), which is what LHSAA's report shows
+    for OOS teams it has no wins for."""
+    if not str(sport).lower().endswith("_soccer"):
+        return {}
+    path = os.path.join(os.path.dirname(__file__), "soccer_oos_records.json")
+    try:
+        with open(path, encoding="utf-8") as source:
+            data = json.load(source)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for name, rec in (data.get(str(season), {}).get(str(sport).lower(), {}) or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        out[_rating_name_key(name.split(" - ")[0])] = {
+            "opponent": name,
+            "division": "Unknown",
+            "class_": "",
+            "opp_wins": int(rec.get("wins") or 0),
+            "opp_losses": int(rec.get("losses") or 0),
+            "opp_ties": int(rec.get("ties") or 0),
+        }
+    return out
 
 
 def _rating_name_key(name):
@@ -758,6 +805,9 @@ def run_power_rankings(season=SEASON, sport=SPORT):
         rows.sort(key=_sort_key)
 
     oos_lookup = load_oos_opponents(conn, season, sport)
+    soccer_oos_file = (
+        load_soccer_oos_records(sport, season) if soccer_oos_counts(season) else {}
+    )
     print(f"  OOS lookup: {len(oos_lookup)} games loaded")
     print(f"  Loaded {len(rows)} games after applying overrides")
 
@@ -878,6 +928,8 @@ def run_power_rankings(season=SEASON, sport=SPORT):
         oos_data = None
         if oos and sport.lower() in ("football", "baseball", "softball"):
             oos_data = find_oos_record(oos_lookup, school, opponent)
+        if oos and not oos_data and soccer_oos_file:
+            oos_data = soccer_oos_file.get(_rating_name_key(str(opponent).split(" - ")[0]))
 
         if oos_data:
             opp_wins = oos_data["opp_wins"]
@@ -920,7 +972,7 @@ def run_power_rankings(season=SEASON, sport=SPORT):
                 or (opp_info["class"] if opp_info else "")
             )
 
-        if exclude_unverified_soccer_oos(sport, oos, oos_data):
+        if exclude_unverified_soccer_oos(sport, oos, oos_data, season):
             continue
 
         score = r.get("score") or scores_lookup.get((school, str(week_num)), "")

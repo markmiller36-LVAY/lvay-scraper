@@ -1,0 +1,9 @@
+{
+  "_note": "Out-of-state soccer opponents' regular-season records (LHSAA Handbook 18.5.5 #4-#6, 2026-27). Season key = winter season label (2027 = 2026-27). Opponents not listed count with 0 wins. Only games through LHSAA's final playing date, first 30 games.",
+  "2027": {
+    "girls_soccer": {
+      "Harmony - FL - FHSAA": {"wins": 1, "losses": 0, "ties": 0, "source": "Wins implied by LHSAA GSObyDivisionPR report, Dec 2 2026 (Covenant Christian 4.17)"}
+    },
+    "boys_soccer": {}
+  }
+}
