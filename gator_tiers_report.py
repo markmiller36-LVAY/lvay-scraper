@@ -39,12 +39,23 @@ GIRLS_FIELD = [
     "University Lab", "Benton", "Alexandria", "Sam Houston", "Pineville",
     "Denham Springs", "Sulphur",
 ]
-TIERS = [("Premier", 1, 7), ("Championship", 8, 14), ("Elite", 15, 21)]
+# Dec 2, 2026 (Mark): "lock in Faith Family Academy at number 7 team in Premier Tier".
+# Locked teams take their slot; everyone else fills the remaining slots by LHSAA PR.
+# Tier sizes: Premier 7, Championship 7, Elite = everyone left.
+LOCKED = {"Faith Family Academy": ("Premier", 7)}
+TIERS = [("Premier", 7), ("Championship", 7), ("Elite", None)]
 TIER_COLORS = {"Premier": "#0f766e", "Championship": "#1d4ed8", "Elite": "#7c2d12"}
 
 
 def _norm(name):
     return " ".join(str(name or "").lower().replace(".", "").split())
+
+
+def _tier_of(tiers, team):
+    for tier in tiers:
+        if team in tier["teams"]:
+            return tier["name"]
+    return None
 
 
 def build_tiers(rows, field=GIRLS_FIELD):
@@ -65,19 +76,41 @@ def build_tiers(rows, field=GIRLS_FIELD):
             "division": row.get("group") or "",
             "lhsaa_rank": row.get("rank"),
         })
+    rated = [t for t in rated if t["school"] not in LOCKED]
+    missing = [m for m in missing if m not in LOCKED]
     rated.sort(key=lambda t: (-t["power"], t["school"]))
     for i, team in enumerate(rated, 1):
-        team["rank"] = i
-    tiers = []
-    for name, lo, hi in TIERS:
-        tiers.append({"name": name, "range": f"#{lo}-{hi}",
-                      "teams": [t for t in rated if lo <= t["rank"] <= hi]})
-    extra = [t for t in rated if t["rank"] > TIERS[-1][2]]
-    # Equal ratings that straddle a tier line need the director's call.
+        team["pr_rank"] = i
+    by_name_rated = {}
+    for school in LOCKED:
+        row = by_name.get(_norm(school)) or {}
+        by_name_rated[school] = {
+            "school": school, "power": float(row["power"]) if row.get("power") is not None else None,
+            "wins": int(row.get("wins") or 0), "losses": int(row.get("losses") or 0),
+            "ties": int(row.get("ties") or 0), "division": row.get("group") or "",
+            "locked": True}
+    pool = list(rated)
+    tiers, slot = [], 0
+    for name, size in TIERS:
+        locks = sorted((pos, s) for s, (tier, pos) in LOCKED.items() if tier == name and s in field)
+        free = (size - len(locks)) if size else len(pool)
+        teams, pool = pool[:free], pool[free:]
+        for pos, school in locks:
+            teams.insert(min(pos - 1, len(teams)), by_name_rated[school])
+        for t in teams:
+            slot += 1
+            t["rank"] = slot
+        prs = [t["pr_rank"] for t in teams if "pr_rank" in t]
+        rng = (f"PR #{prs[0]}-{prs[-1]}" if size else f"PR #{prs[0]} and below") if prs else ""
+        if locks:
+            rng += " + " + ", ".join(s for _p, s in locks) + " (locked)"
+        tiers.append({"name": name, "range": rng, "teams": teams})
+    extra = []
     ties = []
-    for _name, _lo, hi in TIERS[:-1]:
-        if len(rated) > hi and rated[hi - 1]["power"] == rated[hi]["power"]:
-            ties.append((rated[hi - 1]["school"], rated[hi]["school"], rated[hi]["power"]))
+    flat = [t for tier in tiers for t in tier["teams"] if not t.get("locked")]
+    for i in range(len(flat) - 1):
+        if flat[i]["power"] == flat[i + 1]["power"] and _tier_of(tiers, flat[i]) != _tier_of(tiers, flat[i + 1]):
+            ties.append((flat[i]["school"], flat[i + 1]["school"], flat[i]["power"]))
     return {"tiers": tiers, "extra": extra, "missing": missing, "ties": ties,
             "rated": len(rated)}
 
@@ -96,9 +129,9 @@ def _table(teams, color):
         bg = "#f8fafc" if i % 2 else "#ffffff"
         body += (f'<tr style="background:{bg}">'
                  f'<td style="padding:6px 8px;text-align:center;font-weight:bold">{t["rank"]}</td>'
-                 f'<td style="padding:6px 8px">{escape(t["school"])}</td>'
+                 f'<td style="padding:6px 8px">{escape(t["school"])}{" <b style=\'color:#0f766e\'>(locked)</b>" if t.get("locked") else ""}</td>'
                  f'<td style="padding:6px 8px;text-align:center">{_rec(t)}</td>'
-                 f'<td style="padding:6px 8px;text-align:center;font-weight:bold">{t["power"]:.2f}</td>'
+                 f'<td style="padding:6px 8px;text-align:center;font-weight:bold">{"-" if t["power"] is None else format(t["power"], ".2f")}</td>'
                  f'<td style="padding:6px 8px;font-size:12px;color:#475569">{escape(t["division"])}</td></tr>')
     return ('<table cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;'
             f'border:1px solid #e2e8f0;font-size:14px">{head}{body}</table>')
@@ -116,7 +149,7 @@ def render_email(result, as_of, test=False):
                  '<div style="font-size:13px;color:#cbd5e1">For approval by Coach Erik Lane</div></div>')
     parts.append(f'<p style="font-size:14px">LHSAA girls soccer power ratings as of <b>{escape(as_of or "unknown")}</b>. '
                  f'{result["rated"]} of {len(GIRLS_FIELD)} tournament teams have an LHSAA rating. '
-                 'Tiers by power rating among the tournament field: #1-7 Premier, #8-14 Championship, #15-21 Elite.</p>')
+                 'Faith Family Academy is locked in as the #7 team in Premier. Everyone else is tiered by LHSAA power rating: next 6 Premier, next 7 Championship, the rest Elite.</p>')
     for tier in result["tiers"]:
         color = TIER_COLORS[tier["name"]]
         parts.append(f'<h3 style="margin:18px 0 6px;color:{color}">{tier["name"]} '

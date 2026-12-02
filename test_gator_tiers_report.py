@@ -12,12 +12,15 @@ def rows():
     return out
 
 
-def test_tiers_of_seven_and_placement():
+def test_faith_locked_seventh_in_premier():
     r = g.build_tiers(rows())
-    assert [len(t["teams"]) for t in r["tiers"]] == [7, 7, 7]
+    prem, champ, elite = r["tiers"]
+    assert [len(t["teams"]) for t in r["tiers"]] == [7, 7, 9]
+    assert prem["teams"][6]["school"] == "Faith Family Academy" and prem["teams"][6]["locked"]
+    assert [t["rank"] for t in prem["teams"]] == list(range(1, 8))
+    assert champ["teams"][0]["pr_rank"] == 7
     assert all(t["school"] != "Barbe" for tier in r["tiers"] for t in tier["teams"])
-    assert r["missing"] == ["Faith Family Academy"]
-    assert len(r["extra"]) == 1
+    assert r["missing"] == [] and r["extra"] == []
 
 
 def test_name_matching_ignores_periods_and_case():
