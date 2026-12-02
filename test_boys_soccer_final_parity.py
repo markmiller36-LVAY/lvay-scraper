@@ -1,5 +1,7 @@
 from run_power_rankings import (
     exclude_unverified_soccer_oos,
+    load_soccer_oos_records,
+    soccer_oos_counts,
     load_official_winter_rankings,
     reconcile_incomplete_winter_rating,
 )
@@ -59,3 +61,19 @@ def test_complete_schedule_keeps_calculated_rating():
     )
     assert not changed
     assert rating.power_rating == 17.84
+
+
+def test_soccer_oos_counts_from_2026_27_handbook():
+    # 18.5.5 #3 no longer excludes out-of-state opponents (2026-27)
+    assert soccer_oos_counts("2027")
+    assert not soccer_oos_counts("2026")
+    assert not exclude_unverified_soccer_oos("girls_soccer", True, None, "2027")
+    assert not exclude_unverified_soccer_oos("boys_soccer", True, None, "2027")
+    assert exclude_unverified_soccer_oos("boys_soccer", True, None, "2026")
+
+
+def test_soccer_oos_record_file():
+    recs = load_soccer_oos_records("girls_soccer", "2027")
+    assert recs["harmony"]["opp_wins"] == 1
+    assert load_soccer_oos_records("football", "2027") == {}
+    assert load_soccer_oos_records("girls_soccer", "2026") == {}
