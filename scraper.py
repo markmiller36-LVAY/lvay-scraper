@@ -16,6 +16,7 @@ Features:
 - Scrape logging
 """
 
+from removed_games import drop_removed
 import os
 import re
 import time
@@ -775,6 +776,7 @@ def scrape_class_loop_sport(sport_key: str):
             continue
 
         games = parse_schedule_table(html, sport_key, season)
+        games = drop_removed(sport_key, games)
         for g in games:
             seen.add((g["school"], g["game_date"], g["opponent"]))
         print(f"    Parsed {len(games)} games")
@@ -849,6 +851,8 @@ def scrape_district_loop_sport(sport_key: str, season: str):
         games = parse_schedule_table(html, sport_key, season)
         # Cancelled games are not shown on LVAY (Mark, Nov 2026).
         games = [g for g in games if (g.get("win_loss") or "").strip().lower() != "cancelled"]
+        # Games Mark asked to take off even though LHSAA lists them.
+        games = drop_removed(sport_key, games)
         for g in games:
             seen.add((g["school"], g["game_date"], g["opponent"]))
         print(f"    Parsed {len(games)} games")
