@@ -1,9 +1,27 @@
 {
-  "_note": "Out-of-state soccer opponents' regular-season records (LHSAA Handbook 18.5.5 #4-#6, 2026-27). Season key = winter season label (2027 = 2026-27). Opponents not listed count with 0 wins. Only games through LHSAA's final playing date, first 30 games.",
   "2027": {
     "girls_soccer": {
-      "Harmony - FL - FHSAA": {"wins": 1, "losses": 0, "ties": 0, "source": "Wins implied by LHSAA GSObyDivisionPR report, Dec 2 2026 (Covenant Christian 4.17)"}
+      "Harmony - FL - FHSAA": {
+        "wins": 1,
+        "losses": 0,
+        "ties": 0,
+        "source": "Wins implied by LHSAA GSObyDivisionPR report, Dec 2 2026 (Covenant Christian 4.17)"
+      },
+      "Faith Family Academy - TX - TCAL": {
+        "wins": 1,
+        "losses": 0,
+        "ties": 0,
+        "source": "Wins implied by LHSAA GSObyDivisionPR report, Dec 6 2026 6:15 AM (Alexandria 6.83)"
+      }
     },
-    "boys_soccer": {}
-  }
+    "boys_soccer": {
+      "Saint Stanislaus - MS - MHSAA": {
+        "wins": 0,
+        "losses": 0,
+        "ties": 1,
+        "source": "Opponent value 0.5 implied by LHSAA SObyDivisionPR report, Dec 6 2026 6:30 AM (The Willow School 6.64)"
+      }
+    }
+  },
+  "_note": "Out-of-state soccer opponents' regular-season records (LHSAA Handbook 18.5.5 #4-#6, 2026-27). Season key = winter season label (2027 = 2026-27). Opponents not listed count with 0 wins. Only games through LHSAA's final playing date, first 30 games."
 }
