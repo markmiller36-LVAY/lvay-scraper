@@ -12836,6 +12836,30 @@
       }
     },
     "girls_soccer": {
+      "LaGrange": {
+        "alignment_status": "non_district_honors",
+        "class": "4A",
+        "district": 4,
+        "division": "Division II",
+        "source": "LHSAA GSObyDivisionPR report 12/6/2026 6:15 AM (missing from girls list in 2026-2027 Sport Alignments 7-23-2026.pdf)",
+        "track": "combined"
+      },
+      "Riverside Academy": {
+        "alignment_status": "standard",
+        "class": "2A",
+        "district": 6,
+        "division": "Division IV",
+        "source": "LHSAA GSObyDivisionPR report 12/6/2026 6:15 AM (missing from girls list in 2026-2027 Sport Alignments 7-23-2026.pdf)",
+        "track": "combined"
+      },
+      "Sarah T. Reed": {
+        "alignment_status": "standard",
+        "class": "2A",
+        "district": 6,
+        "division": "Division III",
+        "source": "LHSAA GSObyDivisionPR report 12/6/2026 6:15 AM (missing from girls list in 2026-2027 Sport Alignments 7-23-2026.pdf)",
+        "track": "combined"
+      },
       "A.J. Ellender": {
         "alignment_status": "standard",
         "class": "4A",
