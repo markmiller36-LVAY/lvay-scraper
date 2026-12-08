@@ -329,6 +329,14 @@ def save_games(games):
         return 0
 
     for g in games:
+        # LHSAA sometimes posts a final score with the W/L box left blank
+        # (e.g. boys soccer Calvary Baptist 6-0 Minden, Dec 7, 2026), which
+        # kept the game out of the power ratings. Fill W/L/T from the score
+        # the same way football already does. Never overrides a posted result.
+        if not str(g.get("win_loss") or "").strip():
+            inferred = _football_result_from_score(g.get("score"))
+            if inferred:
+                g = dict(g, win_loss=inferred)
         try:
             c.execute("""
                 INSERT INTO games (
