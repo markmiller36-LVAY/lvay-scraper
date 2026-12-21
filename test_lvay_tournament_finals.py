@@ -131,3 +131,36 @@ class StaleTournamentPairingTests(unittest.TestCase):
         self.assertFalse([r for r in results(conn, "Ruston") if r[4] == ltf.SOURCE_INSERT])
         # The pairing is suspect, so neither side is added.
         self.assertEqual(st["inserted"], 0)
+
+
+class TournamentDateMismatchTests(unittest.TestCase):
+    """Rebel Cup, Dec 21 2026: page dated Prairieville 6-2 Sulphur 11/21,
+    LHSAA has it 11/20 -- must not become a second game."""
+
+    def setUp(self):
+        self.conn = make_db()
+        for school, opp, wl, score in (("Prairieville", "Sulphur", "W", "6-2"),
+                                       ("Sulphur", "Prairieville", "L", "2-6")):
+            self.conn.execute(
+                "INSERT INTO games (sport, school, game_date, opponent, home_away, win_loss, "
+                "score, season, source) VALUES ('boys_soccer',?,'11/20/2026 9:00:00 AM',?,"
+                "'A',?,?,'2027','LHSAA')", (school, opp, wl, score))
+
+    def count(self):
+        return self.conn.execute(
+            "SELECT COUNT(*) FROM games WHERE school IN ('Prairieville','Sulphur') "
+            "AND opponent IN ('Prairieville','Sulphur')").fetchone()[0]
+
+    def test_same_result_one_day_off_is_not_added(self):
+        final = {"date": "2026-11-21", "time": "09:00", "a": "Prairieville", "b": "Sulphur",
+                 "sa": 6, "sb": 2, "tournament": "Rebel Cup", "host": "Pineville"}
+        stats = ltf.apply_tournament_finals(self.conn, "boys_soccer", "2027", [final])
+        self.assertEqual(stats["inserted"], 0)
+        self.assertEqual(stats["date_mismatch"], 2)
+        self.assertEqual(self.count(), 2)
+
+    def test_different_score_nearby_is_still_added(self):
+        final = {"date": "2026-11-21", "time": "09:00", "a": "Prairieville", "b": "Sulphur",
+                 "sa": 1, "sb": 0, "tournament": "Rebel Cup", "host": "Pineville"}
+        stats = ltf.apply_tournament_finals(self.conn, "boys_soccer", "2027", [final])
+        self.assertEqual(stats["inserted"], 2)

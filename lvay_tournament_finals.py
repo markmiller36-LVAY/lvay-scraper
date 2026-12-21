@@ -73,6 +73,24 @@ def _lhsaa_date(date_ymd: str, time_hm: str) -> str:
     return f"{d.month}/{d.day}/{d.year} {h12}:{mm:02d}:00 {ap}"
 
 
+NEAR_DAYS = 3
+
+
+def _near(game_date, date_ymd: str, days: int) -> bool:
+    k = _date_key(game_date)
+    if not k or not date_ymd:
+        return False
+    d1 = datetime.strptime(k, "%Y-%m-%d")
+    d2 = datetime.strptime(date_ymd, "%Y-%m-%d")
+    return abs((d1 - d2).days) <= days
+
+
+def _score_key(score):
+    """'6-2' -> (6, 2); None when there is no score."""
+    m = re.match(r"^\s*(\d+)\s*-\s*(\d+)", str(score or ""))
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
 def fetch_finals(sport: str, timeout: int = 20):
     """Return the site's finals list, or None if the site can't be reached."""
     import requests
@@ -145,7 +163,7 @@ def apply_tournament_finals(conn, sport: str, season: str, finals=None) -> dict:
 
     rows = conn.execute(
         "SELECT rowid, school, opponent, game_date, win_loss, class_, district, "
-        "district_class, opponent_class FROM games WHERE sport=? AND season=?",
+        "district_class, opponent_class, score FROM games WHERE sport=? AND season=?",
         (sport, season),
     ).fetchall()
     by_school = {}
@@ -198,6 +216,20 @@ def apply_tournament_finals(conn, sport: str, season: str, finals=None) -> dict:
             ]
             if any(str(r[4] or "").strip() in COUNTED for r in same):
                 stats["lhsaa"] += 1
+                continue
+            # LHSAA has this same result a day or two off from the tournament
+            # page's date: the page's date is wrong, not a second game
+            # (Rebel Cup, boys Prairieville 6-2 Sulphur: page said 11/21,
+            # LHSAA 11/20 -- it was being counted twice). Trust LHSAA.
+            if not same and any(
+                _key(r[2]) == them
+                and str(r[4] or "").strip() in COUNTED
+                and _near(r[3], date_ymd, NEAR_DAYS)
+                and _score_key(r[9]) == (mine, theirs)
+                for r in by_school[me]
+            ):
+                stats["lhsaa"] += 1
+                stats["date_mismatch"] = stats.get("date_mismatch", 0) + 1
                 continue
             if same:
                 conn.execute(
