@@ -114,9 +114,8 @@ def exclude_unverified_soccer_oos(sport, is_oos, oos_data, season=None):
 def load_soccer_oos_records(sport, season):
     """Out-of-state soccer opponents' records (soccer_oos_records.json).
 
-    LHSAA uses the OOS team's regular-season record. Opponents not listed
-    count with 0 wins (opponent value 0), which is what LHSAA's report shows
-    for OOS teams it has no wins for."""
+    Normally empty: build_soccer_oos_records() works these out from our own
+    schools' results. An entry here is a manual override and always wins."""
     if not str(sport).lower().endswith("_soccer"):
         return {}
     path = os.path.join(os.path.dirname(__file__), "soccer_oos_records.json")
@@ -138,6 +137,40 @@ def load_soccer_oos_records(sport, season):
             "opp_ties": int(rec.get("ties") or 0),
         }
     return out
+
+
+_STATE_TAG = re.compile(r" - [A-Z]{2} - ")
+
+
+def build_soccer_oos_records(rows, sport):
+    """Out-of-state soccer opponents' records, from Louisiana results only.
+
+    LHSAA's soccer reports value an OOS team by its games against Louisiana
+    schools, not its full season (checked against every OOS game played
+    through Dec 24, 2026: e.g. Saint Stanislaus MS drew The Willow School and
+    beat Northshore, and LHSAA values it at 1-0-1). Each LHSAA school's row is
+    flipped to give the opponent's side of that game. Keyed by full name, state
+    included, so same-named schools in two states stay apart."""
+    records = {}
+    flipped = {"W": "opp_losses", "L": "opp_wins", "T": "opp_ties"}
+    for row in rows:
+        opponent = str(row.get("opponent") or "")
+        flag = str(row.get("out_of_state") or "").strip().upper()
+        if flag not in ("Y", "YES", "1", "TRUE") and not _STATE_TAG.search(opponent):
+            continue
+        side = flipped.get(normalize_result(row.get("win_loss"), sport))
+        if not side:
+            continue
+        record = records.setdefault(_rating_name_key(opponent), {
+            "opponent": opponent,
+            "division": "Unknown",
+            "class_": "",
+            "opp_wins": 0,
+            "opp_losses": 0,
+            "opp_ties": 0,
+        })
+        record[side] += 1
+    return records
 
 
 def _rating_name_key(name):
@@ -808,6 +841,11 @@ def run_power_rankings(season=SEASON, sport=SPORT):
     soccer_oos_file = (
         load_soccer_oos_records(sport, season) if soccer_oos_counts(season) else {}
     )
+    soccer_oos_built = (
+        build_soccer_oos_records(rows, sport)
+        if str(sport).lower().endswith("_soccer") and soccer_oos_counts(season)
+        else {}
+    )
     print(f"  OOS lookup: {len(oos_lookup)} games loaded")
     print(f"  Loaded {len(rows)} games after applying overrides")
 
@@ -930,6 +968,8 @@ def run_power_rankings(season=SEASON, sport=SPORT):
             oos_data = find_oos_record(oos_lookup, school, opponent)
         if oos and not oos_data and soccer_oos_file:
             oos_data = soccer_oos_file.get(_rating_name_key(str(opponent).split(" - ")[0]))
+        if oos and not oos_data and soccer_oos_built:
+            oos_data = soccer_oos_built.get(_rating_name_key(opponent))
 
         if oos_data:
             opp_wins = oos_data["opp_wins"]
